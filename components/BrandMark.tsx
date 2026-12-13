@@ -4,7 +4,7 @@ export default function BrandMark() {
   return (
     <Link
       href="/"
-      aria-label="Royo blog 首頁"
+      aria-label="ROYO.LOG 首頁"
       className="flex items-center gap-2 text-[15px] font-medium tracking-tight text-ink"
     >
       <svg viewBox="0 0 40 40" className="h-5 w-5" aria-hidden="true">
@@ -27,7 +27,7 @@ export default function BrandMark() {
         <circle cx="20" cy="35" r="2.6" fill="var(--sc-forest)" />
       </svg>
       <span>
-        FLÂNEUR<span className="text-forest"> : </span>ROYO
+        ROYO<span className="font-mono text-forest">.LOG</span>
       </span>
     </Link>
   );

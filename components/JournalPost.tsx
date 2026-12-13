@@ -58,7 +58,7 @@ export default function JournalPost({ post }: { post: Post }) {
             href="/journal"
             className="mb-8 inline-block text-sm text-ink-soft transition-colors hover:text-forest"
           >
-            ← 回到日誌河道
+            ← 所有日誌
           </Link>
           {toc.length > 0 && (
             <>
@@ -92,7 +92,7 @@ export default function JournalPost({ post }: { post: Post }) {
             href="/journal"
             className="mb-5 inline-block text-sm text-ink-soft transition-colors hover:text-forest lg:hidden"
           >
-            ← 回到日誌河道
+            ← 所有日誌
           </Link>
 
           {/* 標題區(所有主題共用) */}
@@ -371,7 +371,7 @@ function Comments({ slug }: { slug: string }) {
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="暱稱(留空即為訪客)"
+          placeholder="暱稱（留空即為訪客）"
           maxLength={24}
           className="w-full border-none bg-transparent px-0.5 py-1 text-sm font-semibold text-ink outline-none placeholder:text-ink-mute"
         />
@@ -400,7 +400,7 @@ function Comments({ slug }: { slug: string }) {
       <div className="mt-4.5 flex flex-col">
         {list.length === 0 ? (
           <div className="py-8 text-center text-[13px] text-ink-mute">
-            還沒有留言,當第一個吧。
+            還沒有留言，當第一個吧。
           </div>
         ) : (
           [...list].reverse().map((cm) => (

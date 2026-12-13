@@ -45,12 +45,11 @@ export default function JournalRiver({ posts }: { posts: Post[] }) {
     <div className="mx-auto max-w-[1160px] px-5 py-24 sm:px-10">
       {/* ── intro ── */}
       <section>
-        <p className="overline mb-3">Journal · 所有日誌</p>
-        <h1 className="text-[clamp(32px,4.6vw,52px)] font-medium leading-[1.08] tracking-tight">
-          日誌 · 隨筆與技術
+        <h1 className="text-[clamp(32px,4.6vw,48px)] font-medium leading-[1.12] tracking-tight">
+          日誌與技術筆記
         </h1>
-        <p className="mt-4 max-w-xl text-base font-light leading-8 text-ink-soft">
-          順著時間往下走 —— 日記、技術、AI、開箱、電影,都是路上的刻痕。先讀最新的那一篇,其餘的慢慢挑。
+        <p className="mt-4 max-w-xl text-base leading-8 text-ink-soft">
+          技術踩雷、AI 實驗、開箱心得與生活隨手記。依時間排列，也可以直接用下方分類篩選。
         </p>
       </section>
 
@@ -164,8 +163,7 @@ function FeaturedCard({ post }: { post: Post }) {
       </div>
       {/* 內容 */}
       <div className="p-5 sm:p-6">
-        <p className="overline">最新一篇</p>
-        <h2 className="mt-2 text-[clamp(20px,3vw,26px)] font-medium leading-[1.4] tracking-tight transition-colors group-hover:text-forest">
+        <h2 className="text-[clamp(20px,3vw,26px)] font-medium leading-[1.4] tracking-tight transition-colors group-hover:text-forest">
           {post.title}
         </h2>
         <p className="mt-2 text-sm leading-7 text-ink-soft">{post.excerpt}</p>

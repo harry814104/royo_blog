@@ -2,8 +2,8 @@ import JournalRiver from "@/components/JournalRiver";
 import { POSTS } from "@/lib/posts";
 
 export const metadata = {
-  title: "日誌 · 隨筆與技術 — FLÂNEUR : ROYO",
-  description: "日記、技術、AI、開箱、電影 —— 順著時間往下走,先讀最新的那一篇,其餘的慢慢挑。",
+  title: "日誌",
+  description: "開發筆記、AI 實驗、開箱心得與生活隨手記，依時間排列並支援分類篩選。",
 };
 
 export default function JournalPage() {

@@ -13,9 +13,9 @@ export async function generateMetadata({
 }) {
   const { slug } = await params;
   const post = getPost(slug);
-  if (!post) return { title: "找不到日誌 — FLÂNEUR : ROYO" };
+  if (!post) return { title: "找不到日誌" };
   return {
-    title: `${post.title} — FLÂNEUR : ROYO`,
+    title: post.title,
     description: post.excerpt,
   };
 }

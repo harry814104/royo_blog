@@ -13,8 +13,8 @@ export async function generateMetadata({
 }) {
   const { slug } = await params;
   const j = getJourney(slug);
-  if (!j) return { title: "找不到行程 — FLÂNEUR : ROYO" };
-  return { title: `${j.name} — FLÂNEUR : ROYO`, description: j.excerpt };
+  if (!j) return { title: "找不到行程" };
+  return { title: j.name, description: j.excerpt };
 }
 
 export default async function JourneyDetailPage({

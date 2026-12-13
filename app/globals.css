@@ -128,6 +128,20 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+::selection {
+  background: color-mix(in srgb, var(--sc-forest) 22%, transparent);
+  color: var(--sc-fg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sc-forest);
+  outline-offset: 2px;
+}
+
+time {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── 換頁進場轉場(app/template.tsx 每次導航重新掛載觸發) ── */
 @keyframes page-enter {
   from {
@@ -290,12 +304,12 @@ button {
 .dock {
   position: fixed;
   left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  bottom: calc(18px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   max-width: calc(100vw - 24px);
   display: flex;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: 4px;
+  padding: 6px;
   border-radius: var(--radius-pill);
   background: var(--dock-bg);
   box-shadow: var(--dock-shadow);
@@ -314,11 +328,16 @@ button {
 
 .dock-link {
   position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
   color: var(--dock-icon);
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -331,27 +350,4 @@ button {
 .dock-link[data-active="true"]:hover {
   background: var(--dock-active-bg);
   color: var(--dock-active-icon);
-}
-
-.dock-tip {
-  position: absolute;
-  bottom: 54px;
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
-  white-space: nowrap;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--sc-fg);
-  color: var(--sc-cream);
-  box-shadow: var(--shadow-soft);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-
-.dock-link:hover .dock-tip {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
 }

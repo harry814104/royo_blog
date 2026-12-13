@@ -104,7 +104,7 @@ export default function JourneyDetail({ journey }: { journey: Journey }) {
             href="/journey"
             className="w-fit text-sm text-ink-soft transition-colors hover:text-forest"
           >
-            ← 回到行程河道
+            ← 所有行程
           </Link>
           <span
             className="w-fit rounded-[var(--radius-pill)] px-3 py-1 text-[11px] font-medium tracking-wide"

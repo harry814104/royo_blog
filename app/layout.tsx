@@ -29,8 +29,12 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
-  title: "FLÂNEUR : ROYO",
-  description: "漫遊在城市與程式之間。紀錄路上的光影,螢幕前的思考,用理性的代碼與感性的日記,在流逝的時間裡刻下專屬的痕跡。",
+  title: {
+    default: "ROYO.LOG — 程式、日常與日本行程",
+    template: "%s — ROYO.LOG",
+  },
+  description:
+    "系統工程師的個人筆記：開發踩雷、AI 實驗、開箱紀錄，還有排到轉車時間都算好的日本自由行攻略。",
 };
 
 // viewportFit: cover 讓 env(safe-area-inset-*) 在 iPhone 等有瀏海/手勢條的裝置生效

@@ -42,9 +42,9 @@ function ProfileIcon({ className = "" }: IconProps) {
 
 const LINKS = [
   { href: "/", label: "首頁", Icon: HomeIcon },
-  { href: "/journal", label: "JOURNAL", Icon: JournalIcon },
-  { href: "/journey", label: "JOURNEY", Icon: JourneyIcon },
-  { href: "/profile", label: "PROFILE", Icon: ProfileIcon },
+  { href: "/journal", label: "日誌", Icon: JournalIcon },
+  { href: "/journey", label: "行程", Icon: JourneyIcon },
+  { href: "/profile", label: "關於", Icon: ProfileIcon },
 ];
 
 export default function Dock() {
@@ -63,11 +63,10 @@ export default function Dock() {
             href={href}
             className="dock-link"
             data-active={active}
-            aria-label={label}
             aria-current={active ? "page" : undefined}
           >
-            <span className="dock-tip">{label}</span>
-            <Icon className="h-[22px] w-[22px]" />
+            <Icon className="h-[18px] w-[18px] shrink-0" />
+            <span>{label}</span>
           </Link>
         );
       })}

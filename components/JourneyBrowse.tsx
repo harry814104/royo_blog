@@ -140,12 +140,11 @@ export default function JourneyBrowse({ journeys }: { journeys: Journey[] }) {
     <div className="mx-auto max-w-[1160px] px-5 py-24 sm:px-10">
       {/* ── intro ── */}
       <section>
-        <p className="overline mb-3">Journey · 所有行程</p>
-        <h1 className="text-[clamp(32px,4.6vw,52px)] font-medium leading-[1.08] tracking-tight">
-          旅遊 · 行程與路線
+        <h1 className="text-[clamp(32px,4.6vw,48px)] font-medium leading-[1.12] tracking-tight">
+          旅遊行程與路線
         </h1>
-        <p className="mt-4 max-w-xl text-base font-light leading-8 text-ink-soft">
-          即將啟程的計畫,與走過的痕跡,都在這裡。用搜尋、篩選或地圖,換個方式重新逛一遍。
+        <p className="mt-4 max-w-xl text-base leading-8 text-ink-soft">
+          排好的自由行行程與過去走過的路線都在這裡，可以用關鍵字搜尋、篩選，或切換到地圖直接看地點分布。
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-mute">
           {stats.map((s, i) => (
@@ -289,7 +288,7 @@ export default function JourneyBrowse({ journeys }: { journeys: Journey[] }) {
       {results.length === 0 ? (
         <div className="py-20 text-center">
           <p className="text-[22px] font-medium">沒有符合的行程</p>
-          <p className="mt-2.5 text-sm text-ink-soft">試試其他關鍵字,或清除篩選條件。</p>
+          <p className="mt-2.5 text-sm text-ink-soft">試試其他關鍵字，或清除篩選條件。</p>
           <button
             type="button"
             onClick={clearAll}
@@ -643,7 +642,7 @@ function MapView({ list }: { list: Journey[] }) {
           fillOpacity: 1,
         }).addTo(map);
         m.bindPopup(
-          `<b>${j.name}</b><br>${city(j)} · ${dayCount(j)} 天<br>${formatRange(j)}`
+          `<b>${j.name}</b><br>${city(j)} · ${dayCount(j)} 天<br>${formatRange(j)}<br><a href="/journey/${j.slug}" style="display:inline-block;margin-top:6px;color:#3e574b;font-weight:600;text-decoration:underline;">查看行程 →</a>`
         );
         m.on("click", () => setActive(j.slug));
         markersRef.current[j.slug] = m;
@@ -682,28 +681,37 @@ function MapView({ list }: { list: Journey[] }) {
           <p className="p-5 text-sm text-ink-mute">這些行程沒有地圖座標。</p>
         ) : (
           located.map(({ j }) => (
-            <button
+            <div
               key={j.slug}
-              type="button"
-              onClick={() => focus(j.slug)}
-              className={`flex w-full items-center gap-3 rounded-[var(--radius-md)] border bg-paper px-4 py-3.5 text-left transition-colors ${
+              className={`flex w-full items-center gap-2 rounded-[var(--radius-md)] border bg-paper pr-3 transition-colors ${
                 active === j.slug
                   ? "border-forest bg-cream-2"
                   : "border-[color:var(--sc-line)] hover:border-forest"
               }`}
             >
-              <span
-                className="h-3 w-3 shrink-0 rounded-full"
-                style={{ background: TONE_BG[j.tone] }}
-              />
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <b className="truncate text-[15px] font-medium">{j.name}</b>
-                <em className="text-xs not-italic text-ink-mute">
-                  {city(j)} · {STATUS_LABEL[getStatus(j)]} · {dayCount(j)} 天
-                </em>
-              </span>
-              <span className="shrink-0 text-ink-mute">→</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => focus(j.slug)}
+                className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 text-left"
+              >
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full"
+                  style={{ background: TONE_BG[j.tone] }}
+                />
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <b className="truncate text-[15px] font-medium">{j.name}</b>
+                  <em className="text-xs not-italic text-ink-mute">
+                    {city(j)} · {STATUS_LABEL[getStatus(j)]} · {dayCount(j)} 天
+                  </em>
+                </span>
+              </button>
+              <Link
+                href={`/journey/${j.slug}`}
+                className="shrink-0 rounded-[var(--radius-pill)] bg-cream-2 px-3 py-1.5 text-xs font-medium text-forest transition-colors hover:bg-forest hover:text-cream"
+              >
+                查看 →
+              </Link>
+            </div>
           ))
         )}
       </aside>
