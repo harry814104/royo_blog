@@ -1,6 +1,7 @@
 // ── Journal Markdown 載入器（僅限 Server Component 使用） ─────
 // 自動讀取 content/journal/*.md（略過 _templates/、_ 開頭、README.md、draft: true）。
 
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
@@ -18,6 +19,27 @@ import {
 export * from "./post-meta";
 
 const JOURNAL_DIR = path.join(process.cwd(), "content", "journal");
+const SHORT_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+function deriveShortId(seed: string): string {
+  const bytes = crypto.createHash("sha256").update(seed).digest();
+  let out = "";
+  for (let i = 0; i < 6; i += 1) {
+    out += SHORT_ID_ALPHABET[bytes[i] % SHORT_ID_ALPHABET.length];
+  }
+  return out;
+}
+
+function normalizePostId(raw: unknown, fileBase: string): string {
+  if (typeof raw === "string" || typeof raw === "number") {
+    const cleaned = String(raw)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "");
+    if (cleaned) return cleaned;
+  }
+  return deriveShortId(fileBase);
+}
 
 function isCategoryKey(v: unknown): v is CategoryKey {
   return typeof v === "string" && v in CATEGORIES;
@@ -255,8 +277,9 @@ function readPostFile(fileName: string): Post | null {
 
   if (data.draft === true) return null;
 
-  const slug = fileName.replace(/\.mdx?$/i, "");
-  const title = typeof data.title === "string" && data.title.trim() ? data.title.trim() : slug;
+  const fileBase = fileName.replace(/\.mdx?$/i, "");
+  const slug = normalizePostId(data.id, fileBase);
+  const title = typeof data.title === "string" && data.title.trim() ? data.title.trim() : fileBase;
   const cat: CategoryKey = isCategoryKey(data.cat) ? data.cat : "diary";
   const excerpt = typeof data.excerpt === "string" ? data.excerpt.trim() : "";
   const lead =
@@ -286,6 +309,7 @@ export function getAllPosts(): Post[] {
   if (!fs.existsSync(JOURNAL_DIR)) return [];
   const entries = fs.readdirSync(JOURNAL_DIR, { withFileTypes: true });
   const posts: Post[] = [];
+  const usedSlugs = new Map<string, number>();
 
   for (const entry of entries) {
     if (!entry.isFile()) continue;
@@ -294,7 +318,14 @@ export function getAllPosts(): Post[] {
     if (!/\.mdx?$/i.test(entry.name)) continue;
 
     const post = readPostFile(entry.name);
-    if (post) posts.push(post);
+    if (!post) continue;
+
+    const seen = usedSlugs.get(post.slug) ?? 0;
+    usedSlugs.set(post.slug, seen + 1);
+    if (seen > 0) {
+      post.slug = `${post.slug}-${seen + 1}`;
+    }
+    posts.push(post);
   }
 
   return sortedPosts(posts);

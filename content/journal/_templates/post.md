@@ -1,4 +1,5 @@
 ---
+id: ""              # 網址短碼（例如 /journal/k8m2x9；留空沒關係，push 上 GitHub 會自動補 6 碼）
 title: "文章標題寫在這裡"
 date: "2026-12-13"
 cat: "web"          # diary（日記）| web（技術分享）| ai（AI）| unbox（開箱）| movie（電影）

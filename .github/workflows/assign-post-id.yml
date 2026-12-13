@@ -1,0 +1,40 @@
+name: Auto-assign Journal Post Short IDs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "content/journal/**/*.md"
+
+permissions:
+  contents: write
+
+jobs:
+  assign-id:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Ensure every post has a short ID
+        run: node scripts/ensure-post-ids.mjs
+
+      - name: Commit and push assigned IDs
+        run: |
+          if git diff --quiet; then
+            echo "No missing IDs found."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content/journal/
+          git commit -m "chore(journal): auto-assign short id for new posts"
+          git push
