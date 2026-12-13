@@ -1,5 +1,5 @@
 import JournalRiver from "@/components/JournalRiver";
-import { POSTS } from "@/lib/posts";
+import { getAllPosts } from "@/lib/posts";
 
 export const metadata = {
   title: "日誌",
@@ -7,5 +7,6 @@ export const metadata = {
 };
 
 export default function JournalPage() {
-  return <JournalRiver posts={POSTS} />;
+  const posts = getAllPosts();
+  return <JournalRiver posts={posts} />;
 }

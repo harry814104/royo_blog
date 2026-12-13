@@ -4,6 +4,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Dock from "@/components/Dock";
 import Footer from "@/components/Footer";
+import { getSiteUrl } from "@/lib/site";
 
 const themeScript = `(function(){try{var d=document.documentElement;var t=localStorage.getItem('theme');if(t==='dark'){d.classList.add('dark')}else{d.classList.add('light')}}catch(e){document.documentElement.classList.add('light')}})();`;
 
@@ -29,12 +30,25 @@ const caveat = Caveat({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: {
     default: "ROYO.LOG — 程式、日常與日本行程",
     template: "%s — ROYO.LOG",
   },
   description:
     "系統工程師的個人筆記：開發踩雷、AI 實驗、開箱紀錄，還有排到轉車時間都算好的日本自由行攻略。",
+  openGraph: {
+    type: "website",
+    locale: "zh_TW",
+    siteName: "ROYO.LOG",
+    title: "ROYO.LOG — 程式、日常與日本行程",
+    description:
+      "系統工程師的個人筆記：開發踩雷、AI 實驗、開箱紀錄，還有排到轉車時間都算好的日本自由行攻略。",
+    images: [{ url: "/journey-okayama-kobe-osaka.png", alt: "ROYO.LOG" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 // viewportFit: cover 讓 env(safe-area-inset-*) 在 iPhone 等有瀏海/手勢條的裝置生效

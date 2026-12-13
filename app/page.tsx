@@ -9,8 +9,8 @@ import {
 import {
   CATEGORIES,
   formatDate,
+  getAllPosts,
   readLabel,
-  sortedPosts,
 } from "@/lib/posts";
 
 function featuredJourneys(): { lead?: Journey; others: Journey[] } {
@@ -30,7 +30,7 @@ function featuredJourneys(): { lead?: Journey; others: Journey[] } {
 
 export default function Home() {
   const { lead, others } = featuredJourneys();
-  const latestPosts = sortedPosts().slice(0, 5);
+  const latestPosts = getAllPosts().slice(0, 5);
 
   return (
     <div className="mx-auto max-w-[1160px] px-6 sm:px-10">
@@ -179,44 +179,54 @@ export default function Home() {
           </Link>
         </div>
 
-        <div className="divide-y divide-[color:var(--sc-line)] border-y border-[color:var(--sc-line)]">
-          {latestPosts.map((post) => {
-            const c = CATEGORIES[post.cat];
-            return (
-              <Link
-                key={post.slug}
-                href={`/journal/${post.slug}`}
-                className="group flex flex-col gap-2 py-5 transition-colors sm:flex-row sm:items-baseline sm:gap-6"
-              >
-                <div className="flex shrink-0 items-center gap-3 sm:w-44">
-                  <time className="font-mono text-xs text-ink-mute">
-                    {formatDate(post.date)}
-                  </time>
-                  <span
-                    className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium"
-                    style={{ background: `${c.color}1c`, color: c.color }}
-                  >
-                    <CategoryIcon cat={post.cat} className="h-3 w-3" />
-                    {c.label}
+        {latestPosts.length === 0 ? (
+          <div className="nordic-card p-6 sm:p-7">
+            <p className="text-sm leading-7 text-ink-soft">
+              文章還在整理中，之後會陸續放上系統開發筆記、AI 實驗與開箱心得。
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[color:var(--sc-line)] border-y border-[color:var(--sc-line)]">
+            {latestPosts.map((post) => {
+              const c = CATEGORIES[post.cat];
+              return (
+                <Link
+                  key={post.slug}
+                  href={`/journal/${post.slug}`}
+                  className="group flex flex-col gap-2 py-5 transition-colors sm:flex-row sm:items-baseline sm:gap-6"
+                >
+                  <div className="flex shrink-0 items-center gap-3 sm:w-44">
+                    <time className="font-mono text-xs text-ink-mute">
+                      {formatDate(post.date)}
+                    </time>
+                    <span
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-pill)] px-2.5 py-0.5 text-[11px] font-medium"
+                      style={{ background: `${c.color}1c`, color: c.color }}
+                    >
+                      <CategoryIcon cat={post.cat} className="h-3 w-3" />
+                      {c.label}
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-base font-medium leading-7 tracking-tight transition-colors group-hover:text-forest sm:text-[17px]">
+                      {post.title}
+                    </h3>
+                    {post.excerpt && (
+                      <p className="mt-1 line-clamp-1 text-sm leading-6 text-ink-soft">
+                        {post.excerpt}
+                      </p>
+                    )}
+                  </div>
+
+                  <span className="hidden shrink-0 font-mono text-xs text-ink-mute sm:inline">
+                    {readLabel(post)}
                   </span>
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-base font-medium leading-7 tracking-tight transition-colors group-hover:text-forest sm:text-[17px]">
-                    {post.title}
-                  </h3>
-                  <p className="mt-1 line-clamp-1 text-sm leading-6 text-ink-soft">
-                    {post.excerpt}
-                  </p>
-                </div>
-
-                <span className="hidden shrink-0 font-mono text-xs text-ink-mute sm:inline">
-                  {readLabel(post)}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );

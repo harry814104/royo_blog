@@ -47,14 +47,27 @@ export default function JourneyDetail({ journey }: { journey: Journey }) {
 
   // restore last viewed tab
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved && (saved === "overview" || saved === "info" || days.some((d) => `day-${d.day}` === saved))) {
-        setTab(saved);
+    let cancelled = false;
+    const frame = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (
+          saved &&
+          (saved === "overview" ||
+            saved === "info" ||
+            days.some((d) => `day-${d.day}` === saved))
+        ) {
+          setTab(saved);
+        }
+      } catch {
+        /* ignore */
       }
-    } catch {
-      /* ignore */
-    }
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -215,14 +228,20 @@ function Overview({
 }) {
   return (
     <section className="scroll-mt-32">
-      <div className="grid gap-7 md:grid-cols-[0.85fr_1.15fr] md:items-center lg:gap-9">
-        <div className="aspect-[5/4] overflow-hidden rounded-[var(--radius-lg)] bg-deep shadow-[var(--shadow-soft)]">
-          <img
-            src={journey.cover ?? "/hero.png"}
-            alt=""
-            className="h-full w-full object-cover object-center"
-          />
-        </div>
+      <div
+        className={`grid gap-7 lg:gap-9 ${
+          journey.cover ? "md:grid-cols-[0.85fr_1.15fr] md:items-center" : ""
+        }`}
+      >
+        {journey.cover && (
+          <div className="aspect-[5/4] overflow-hidden rounded-[var(--radius-lg)] bg-deep shadow-[var(--shadow-soft)]">
+            <img
+              src={journey.cover}
+              alt={journey.name}
+              className="h-full w-full object-cover object-center"
+            />
+          </div>
+        )}
         <div className="min-w-0">
           <p className="overline">Overview · 總覽</p>
           <h2 className="mt-3 text-[clamp(22px,2.8vw,30px)] font-medium leading-[1.45] tracking-tight">

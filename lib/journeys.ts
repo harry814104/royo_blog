@@ -160,51 +160,6 @@ export const JOURNEYS: Journey[] = [
   nagoyaFukuoka,
   okayamaKobeOsaka,
   yokohamaTokyo,
-  {
-    slug: "kyoto-autumn-2025",
-    name: "京都秋日散步",
-    place: "日本 · 京都",
-    scope: "overseas",
-    startDate: "2025-11-20",
-    endDate: "2025-11-24",
-    tone: "wood",
-    excerpt: "清水寺的早晨,人聲還沒醒,只有掃落葉的聲音。",
-    tags: ["紅葉", "寺廟", "散步"],
-    days: [
-      {
-        day: 1,
-        title: "清水寺與二年坂",
-        lodging: "祇園町家",
-        points: [
-          { name: "清水寺", lat: 34.9949, lng: 135.785, kind: "spot" },
-          { name: "二年坂", lat: 34.9968, lng: 135.7806, kind: "food" },
-          { name: "祇園", lat: 35.0036, lng: 135.7752, kind: "stay" },
-        ],
-      },
-    ],
-  },
-  {
-    slug: "hualien-2025",
-    name: "花蓮太平洋公路",
-    place: "台灣 · 花蓮",
-    scope: "domestic",
-    startDate: "2025-06-06",
-    endDate: "2025-06-08",
-    tone: "forest",
-    excerpt: "沿著台 11 線,左邊是山,右邊是無盡的藍。",
-    tags: ["海岸", "自駕", "太魯閣"],
-    days: [
-      {
-        day: 1,
-        title: "太魯閣峽谷",
-        lodging: "花蓮市區民宿",
-        points: [
-          { name: "砂卡礑步道", lat: 24.1583, lng: 121.6206, kind: "spot" },
-          { name: "燕子口", lat: 24.1736, lng: 121.5575, kind: "spot" },
-        ],
-      },
-    ],
-  },
 ];
 
 export function getJourney(slug: string): Journey | undefined {

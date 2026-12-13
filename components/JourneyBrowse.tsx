@@ -53,12 +53,20 @@ export default function JourneyBrowse({ journeys }: { journeys: Journey[] }) {
 
   // 還原上次的視圖
   useEffect(() => {
-    try {
-      const v = localStorage.getItem("royo-browse-view");
-      if (v === "timeline" || v === "grid" || v === "map") setView(v);
-    } catch {
-      /* ignore */
-    }
+    let cancelled = false;
+    const frame = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      try {
+        const v = localStorage.getItem("royo-browse-view");
+        if (v === "timeline" || v === "grid" || v === "map") setView(v);
+      } catch {
+        /* ignore */
+      }
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+    };
   }, []);
   function changeView(v: ViewMode) {
     setView(v);
@@ -72,14 +80,22 @@ export default function JourneyBrowse({ journeys }: { journeys: Journey[] }) {
   function toggleScope(s: Journey["scope"]) {
     setScopes((prev) => {
       const next = new Set(prev);
-      next.has(s) ? next.delete(s) : next.add(s);
+      if (next.has(s)) {
+        next.delete(s);
+      } else {
+        next.add(s);
+      }
       return next;
     });
   }
   function toggleTag(t: string) {
     setTags((prev) => {
       const next = new Set(prev);
-      next.has(t) ? next.delete(t) : next.add(t);
+      if (next.has(t)) {
+        next.delete(t);
+      } else {
+        next.add(t);
+      }
       return next;
     });
   }

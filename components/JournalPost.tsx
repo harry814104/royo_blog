@@ -1,25 +1,24 @@
 "use client";
 
-// 日誌詳情頁(內頁)— 共用一套「閱讀骨架」,主題模組依文章類型加掛:
-//   技術分享→程式碼區塊・日記/開箱→照片・電影→海報星等卡・任何主題→引言
-// 骨架:[左:目錄] [右:文章] → 上下篇 → 留言
+// 日誌內頁：左側目錄 + 右側 Markdown 內文流 + 上下篇 + 文末聯絡資訊
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CATEGORIES,
   type Block,
+  type InlineNode,
   type Post,
   formatDate,
-  neighbors,
   tocOf,
-} from "@/lib/posts";
+} from "@/lib/post-meta";
 import {
   ArrowLeft,
   ArrowRight,
   CategoryIcon,
+  Check,
   Clock,
-  Send,
+  Copy,
   Stars,
 } from "@/components/JournalIcons";
 
@@ -27,13 +26,20 @@ function tint(color: string, alpha = "1c") {
   return `${color}${alpha}`;
 }
 
-export default function JournalPost({ post }: { post: Post }) {
+export default function JournalPost({
+  post,
+  prev,
+  next,
+}: {
+  post: Post;
+  prev?: Post;
+  next?: Post;
+}) {
   const c = CATEGORIES[post.cat];
   const toc = useMemo(() => tocOf(post), [post]);
-  const { prev, next } = useMemo(() => neighbors(post.slug), [post.slug]);
   const [activeId, setActiveId] = useState<string>(toc[0]?.id ?? "");
 
-  // 目錄高亮(scrollspy)
+  // 目錄高亮（scrollspy）
   useEffect(() => {
     if (toc.length === 0) return;
     const onScroll = () => {
@@ -52,7 +58,7 @@ export default function JournalPost({ post }: { post: Post }) {
   return (
     <div className="pb-28">
       <div className="mx-auto grid max-w-[1040px] gap-0 px-5 pb-10 pt-24 sm:px-8 lg:grid-cols-[212px_minmax(0,724px)] lg:gap-[52px]">
-        {/* ── 左側:目錄 ── */}
+        {/* ── 左側：目錄 ── */}
         <aside className="hidden self-start lg:sticky lg:top-24 lg:block">
           <Link
             href="/journal"
@@ -86,7 +92,7 @@ export default function JournalPost({ post }: { post: Post }) {
           </div>
         </aside>
 
-        {/* ── 右側:文章本體 ── */}
+        {/* ── 右側：文章本體 ── */}
         <article className="min-w-0">
           <Link
             href="/journal"
@@ -95,7 +101,7 @@ export default function JournalPost({ post }: { post: Post }) {
             ← 所有日誌
           </Link>
 
-          {/* 標題區(所有主題共用) */}
+          {/* 標題區 */}
           <div className="mb-3.5 flex items-center gap-2.5">
             <span
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] px-3 py-1 text-xs font-semibold"
@@ -109,84 +115,158 @@ export default function JournalPost({ post }: { post: Post }) {
           <h1 className="text-[clamp(28px,4.4vw,42px)] font-medium leading-[1.25] tracking-tight">
             {post.title}
           </h1>
-          <p className="mt-4 text-base leading-8 text-ink-soft">{post.lead}</p>
+          {post.lead && (
+            <p className="mt-4 text-base leading-8 text-ink-soft">{post.lead}</p>
+          )}
 
-          {/* 電影主題:海報＋星等卡 */}
-          {post.movie && <MovieCard movie={post.movie} />}
+          {/* 封面圖（若有設定） */}
+          {post.cover && (
+            <div className="mt-7 overflow-hidden rounded-[var(--radius-md)] border border-[color:var(--sc-line)] bg-cream-2">
+              <img
+                src={post.cover}
+                alt={post.title}
+                className="max-h-[420px] w-full object-cover"
+              />
+            </div>
+          )}
+
+          {/* 電影主題：海報＋星等卡 */}
+          {post.movie && <MovieCard movie={post.movie} title={post.title} />}
 
           {/* 內文流 */}
-          <div className="mt-2">
+          <div className="mt-4">
             {post.body.map((b, i) => (
               <BlockView key={i} block={b} accent={c.color} />
             ))}
           </div>
 
           {/* 上一篇 / 下一篇 */}
-          <Pager prev={prev} next={next} />
+          {(prev || next) && <Pager prev={prev} next={next} />}
 
-          {/* 留言 */}
-          <Comments slug={post.slug} />
+          {/* 交流聯絡區 */}
+          <ContactNote />
         </article>
       </div>
     </div>
   );
 }
 
+function InlineView({ nodes }: { nodes: InlineNode[] }) {
+  return (
+    <>
+      {nodes.map((node, i) => {
+        switch (node.type) {
+          case "text":
+            return <Fragment key={i}>{node.text}</Fragment>;
+          case "strong":
+            return (
+              <strong key={i} className="font-semibold text-ink">
+                <InlineView nodes={node.children} />
+              </strong>
+            );
+          case "em":
+            return (
+              <em key={i} className="italic">
+                <InlineView nodes={node.children} />
+              </em>
+            );
+          case "del":
+            return (
+              <del key={i} className="opacity-70">
+                <InlineView nodes={node.children} />
+              </del>
+            );
+          case "codespan":
+            return (
+              <code
+                key={i}
+                className="rounded-[5px] bg-cream-2 px-1.5 py-0.5 font-mono text-[0.88em] text-ink"
+              >
+                {node.text}
+              </code>
+            );
+          case "link": {
+            const external = /^https?:\/\//i.test(node.href);
+            return (
+              <a
+                key={i}
+                href={node.href}
+                target={external ? "_blank" : undefined}
+                rel={external ? "noopener noreferrer" : undefined}
+                className="text-forest underline decoration-[color:var(--sc-wood)] underline-offset-4 transition-colors hover:text-wood-dark"
+              >
+                <InlineView nodes={node.children} />
+              </a>
+            );
+          }
+          case "br":
+            return <br key={i} />;
+        }
+      })}
+    </>
+  );
+}
+
 function BlockView({ block, accent }: { block: Block; accent: string }) {
   switch (block.type) {
     case "heading":
+      if (block.depth === 3) {
+        return (
+          <h3
+            id={block.id}
+            className="mt-7 scroll-mt-24 text-lg font-medium leading-[1.45] tracking-tight text-ink"
+          >
+            {block.text}
+          </h3>
+        );
+      }
       return (
         <h2
           id={block.id}
-          className="mt-9 scroll-mt-24 text-[22px] font-medium leading-[1.4] tracking-tight"
+          className="mt-10 scroll-mt-24 text-[22px] font-medium leading-[1.4] tracking-tight text-ink"
         >
           {block.text}
         </h2>
       );
     case "para":
       return (
-        <p className="mt-4 text-base leading-[1.95] text-ink-soft">{block.text}</p>
+        <p className="mt-4 text-base leading-[1.95] text-ink-soft">
+          <InlineView nodes={block.children} />
+        </p>
       );
-    case "code":
+    case "list": {
+      const Tag = block.ordered ? "ol" : "ul";
       return (
-        <div
-          className="mt-5 overflow-hidden rounded-[13px] border"
-          style={{ background: "#1b2024", borderColor: "rgba(245,240,230,.08)" }}
+        <Tag
+          className={`mt-4 space-y-2 pl-6 text-base leading-[1.85] text-ink-soft ${
+            block.ordered ? "list-decimal" : "list-disc"
+          }`}
         >
-          <div
-            className="flex items-center gap-2 border-b px-3.5 py-2.5"
-            style={{ borderColor: "rgba(245,240,230,.07)" }}
-          >
-            <span
-              className="h-2.5 w-2.5 rounded-full"
-              style={{ background: "var(--sc-wood)" }}
-            />
-            <span className="font-mono text-[11px] tracking-wide text-[#8e887c]">
-              {block.lang}
-            </span>
-          </div>
-          <pre className="overflow-x-auto px-[18px] py-4">
-            <code className="font-mono text-[13px] leading-[1.75] text-[#d6cfc0]">
-              {block.code}
-            </code>
-          </pre>
-        </div>
+          {block.items.map((item, idx) => (
+            <li key={idx}>
+              <InlineView nodes={item} />
+            </li>
+          ))}
+        </Tag>
       );
+    }
+    case "code":
+      return <CodeBlock lang={block.lang} code={block.code} />;
     case "figure":
       return (
         <figure className="mt-6">
-          <div
-            className="grid aspect-[16/10] place-items-center rounded-[14px] border border-[color:var(--sc-line)] font-mono text-[11px] tracking-[0.1em] text-ink-mute"
-            style={{
-              background:
-                "repeating-linear-gradient(45deg, var(--sc-cream-2), var(--sc-cream-2) 11px, color-mix(in srgb, var(--sc-cream-2) 55%, #000 7%) 11px, color-mix(in srgb, var(--sc-cream-2) 55%, #000 7%) 22px)",
-            }}
-          >
-            {block.label}
+          <div className="overflow-hidden rounded-[14px] border border-[color:var(--sc-line)] bg-cream-2">
+            <img
+              src={block.src}
+              alt={block.alt}
+              className="h-auto w-full object-cover"
+            />
           </div>
-          <figcaption className="mt-2 text-center text-xs text-ink-mute">
-            {block.caption}
-          </figcaption>
+          {block.caption && (
+            <figcaption className="mt-2 text-center text-xs text-ink-mute">
+              {block.caption}
+            </figcaption>
+          )}
         </figure>
       );
     case "quote":
@@ -195,7 +275,9 @@ function BlockView({ block, accent }: { block: Block; accent: string }) {
           className="mt-7 border-l-[3px] py-1 pl-[22px]"
           style={{ borderColor: accent }}
         >
-          <p className="text-[19px] leading-[1.7] text-ink">{block.text}</p>
+          <p className="text-[18px] leading-[1.75] text-ink">
+            <InlineView nodes={block.children} />
+          </p>
           {block.cite && (
             <cite className="mt-2 block text-[13px] not-italic text-ink-mute">
               {block.cite}
@@ -203,26 +285,87 @@ function BlockView({ block, accent }: { block: Block; accent: string }) {
           )}
         </blockquote>
       );
+    case "hr":
+      return <hr className="my-8 border-[color:var(--sc-line)]" />;
   }
 }
 
-function MovieCard({ movie }: { movie: NonNullable<Post["movie"]> }) {
+function CodeBlock({ lang, code }: { lang: string; code: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function onCopy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return (
+    <div
+      className="mt-5 overflow-hidden rounded-[13px] border"
+      style={{ background: "#1b2024", borderColor: "rgba(245,240,230,.08)" }}
+    >
+      <div
+        className="flex items-center justify-between gap-2 border-b px-3.5 py-2.5"
+        style={{ borderColor: "rgba(245,240,230,.07)" }}
+      >
+        <div className="flex items-center gap-2">
+          <span
+            className="h-2.5 w-2.5 rounded-full"
+            style={{ background: "var(--sc-wood)" }}
+          />
+          <span className="font-mono text-[11px] tracking-wide text-[#9c968a]">
+            {lang}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onCopy}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] text-[#b8b1a3] transition-colors hover:bg-white/10 hover:text-[#f5f0e6]"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5" />
+              已複製
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5" />
+              複製
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="overflow-x-auto px-[18px] py-4">
+        <code className="font-mono text-[13px] leading-[1.75] text-[#e1dacb]">
+          {code}
+        </code>
+      </pre>
+    </div>
+  );
+}
+
+function MovieCard({
+  movie,
+  title,
+}: {
+  movie: NonNullable<Post["movie"]>;
+  title: string;
+}) {
   return (
     <div className="nordic-card mt-7 flex gap-5 p-5">
-      <div
-        className="grid aspect-[2/3] w-28 shrink-0 place-items-center rounded-[10px] border border-[color:var(--sc-line)]"
-        style={{
-          background:
-            "repeating-linear-gradient(45deg, var(--sc-cream-2), var(--sc-cream-2) 9px, color-mix(in srgb, var(--sc-cream-2) 60%, #000 6%) 9px, color-mix(in srgb, var(--sc-cream-2) 60%, #000 6%) 18px)",
-        }}
-      >
-        <span
-          className="font-mono text-[10px] tracking-[0.1em] text-ink-mute"
-          style={{ writingMode: "vertical-rl" }}
-        >
-          {movie.posterLabel ?? "海報 · POSTER"}
-        </span>
-      </div>
+      {movie.poster && (
+        <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-[10px] border border-[color:var(--sc-line)] bg-cream-2">
+          <img
+            src={movie.poster}
+            alt={title}
+            className="h-full w-full object-cover"
+          />
+        </div>
+      )}
       <div className="flex min-w-0 flex-1 flex-col justify-center">
         <div className="flex items-center gap-2">
           <Stars rating={movie.rating} />
@@ -231,14 +374,16 @@ function MovieCard({ movie }: { movie: NonNullable<Post["movie"]> }) {
           </span>
           <span className="text-xs text-ink-mute">/ 5</span>
         </div>
-        <div className="mt-3.5 flex flex-col gap-1.5">
-          {movie.rows.map((r) => (
-            <div key={r.key} className="flex gap-2.5 text-[13px]">
-              <span className="w-12 shrink-0 text-ink-mute">{r.key}</span>
-              <span className="text-ink-soft">{r.val}</span>
-            </div>
-          ))}
-        </div>
+        {movie.rows.length > 0 && (
+          <div className="mt-3.5 flex flex-col gap-1.5">
+            {movie.rows.map((r) => (
+              <div key={r.key} className="flex gap-2.5 text-[13px]">
+                <span className="w-12 shrink-0 text-ink-mute">{r.key}</span>
+                <span className="text-ink-soft">{r.val}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -279,157 +424,28 @@ function Pager({ prev, next }: { prev?: Post; next?: Post }) {
   );
 }
 
-// ── 留言(存在 localStorage,純前端) ──────────────────
-
-interface Comment {
-  id: number;
-  name: string;
-  body: string;
-  time: string; // ISO
-}
-
-const SEED: Record<string, Comment[]> = {
-  "rewrite-blog-with-nextjs-16": [
-    {
-      id: 1,
-      name: "小高",
-      body: "Server Actions 真的把表單心智負擔砍半,推!",
-      time: "2026-01-19T09:12:00",
-    },
-    {
-      id: 2,
-      name: "Ray",
-      body: "請問 Tailwind 4 的設定檔有踩到什麼雷嗎?想跟進。",
-      time: "2026-01-20T21:40:00",
-    },
-  ],
-};
-
-function fmtTime(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(
-    d.getHours()
-  )}:${p(d.getMinutes())}`;
-}
-
-function Comments({ slug }: { slug: string }) {
-  const storageKey = `royo_comments_${slug}`;
-  const [list, setList] = useState<Comment[]>([]);
-  const [name, setName] = useState("");
-  const [body, setBody] = useState("");
-  const loaded = useRef(false);
-
-  // 首載:讀 localStorage,沒有就用 seed(初值為空陣列,故僅在有內容時才 setState)
-  useEffect(() => {
-    let initial: Comment[] = SEED[slug] ?? [];
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) initial = JSON.parse(raw) as Comment[];
-    } catch {
-      /* ignore */
-    }
-    if (initial.length > 0) setList(initial);
-    loaded.current = true;
-  }, [storageKey, slug]);
-
-  // 變動時寫回(略過首載)
-  useEffect(() => {
-    if (!loaded.current) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(list));
-    } catch {
-      /* ignore */
-    }
-  }, [list, storageKey]);
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const text = body.trim();
-    if (!text) return;
-    setList((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        name: name.trim() || "訪客",
-        body: text,
-        time: new Date().toISOString(),
-      },
-    ]);
-    setBody("");
-  }
-
+function ContactNote() {
   return (
-    <section className="mt-12">
-      <div className="mb-4.5 flex items-baseline gap-2.5">
-        <h2 className="text-xl font-medium">留言</h2>
-        <span className="text-[13px] text-ink-mute">{list.length} 則</span>
-      </div>
-
-      <form onSubmit={submit} className="nordic-card p-4">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="暱稱（留空即為訪客）"
-          maxLength={24}
-          className="w-full border-none bg-transparent px-0.5 py-1 text-sm font-semibold text-ink outline-none placeholder:text-ink-mute"
-        />
-        <div className="my-2.5 h-px bg-[color:var(--sc-line)]" />
-        <textarea
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder="留下你的想法⋯⋯"
-          rows={3}
-          className="w-full resize-y border-none bg-transparent text-[15px] leading-[1.7] text-ink-soft outline-none placeholder:text-ink-mute"
-        />
-        <div className="mt-2 flex items-center justify-between">
-          <span className="text-[11px] text-ink-mute">
-            留言儲存在這台裝置的瀏覽器
-          </span>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] bg-forest px-[18px] py-2.5 text-[13px] font-semibold text-cream"
-          >
-            <Send className="h-[14px] w-[14px]" />
-            送出
-          </button>
-        </div>
-      </form>
-
-      <div className="mt-4.5 flex flex-col">
-        {list.length === 0 ? (
-          <div className="py-8 text-center text-[13px] text-ink-mute">
-            還沒有留言，當第一個吧。
-          </div>
-        ) : (
-          [...list].reverse().map((cm) => (
-            <div
-              key={cm.id}
-              className="flex gap-3.5 border-b border-[color:var(--sc-line)] px-0.5 py-4"
-            >
-              <div
-                className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full text-[15px] font-semibold text-forest"
-                style={{
-                  background: "color-mix(in srgb, var(--sc-forest) 16%, var(--sc-paper))",
-                }}
-              >
-                {(cm.name || "?").slice(0, 1).toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2.5">
-                  <b className="text-sm font-semibold">{cm.name}</b>
-                  <time className="text-[11px] text-ink-mute">
-                    {fmtTime(cm.time)}
-                  </time>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap break-words text-[14.5px] leading-[1.7] text-ink-soft">
-                  {cm.body}
-                </p>
-              </div>
-            </div>
-          ))
-        )}
+    <section className="nordic-card mt-12 p-6">
+      <h2 className="text-base font-medium text-ink">有想法或問題想聊？</h2>
+      <p className="mt-1.5 text-sm leading-7 text-ink-soft">
+        站上目前沒有開留言板，如果對這篇文章有補充、發現哪裡寫錯，或單純想交流技術跟日本行程，直接到 Instagram 密我或寄信都可以。
+      </p>
+      <div className="mt-4 flex flex-wrap gap-4 text-sm">
+        <a
+          href="https://www.instagram.com/egoistroyo/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-forest underline decoration-[color:var(--sc-wood)] underline-offset-4 transition-colors hover:text-wood-dark"
+        >
+          Instagram (@egoistroyo) ↗
+        </a>
+        <a
+          href="mailto:egoistroyo@gmail.com"
+          className="text-ink-soft transition-colors hover:text-forest"
+        >
+          egoistroyo@gmail.com
+        </a>
       </div>
     </section>
   );
