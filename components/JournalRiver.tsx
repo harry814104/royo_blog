@@ -43,10 +43,10 @@ export default function JournalRiver({ posts }: { posts: Post[] }) {
     <div className="mx-auto max-w-[1160px] px-5 py-24 sm:px-10">
       <section>
         <h1 className="text-[clamp(32px,4.6vw,48px)] font-medium leading-[1.12] tracking-tight">
-          日誌與技術筆記
+          隨手日誌
         </h1>
         <p className="mt-4 max-w-xl text-base leading-8 text-ink-soft">
-          技術踩雷、AI 實驗、開箱心得與生活隨手記。依時間排列，也可以直接用下方分類篩選。
+          生活隨手記、開箱心得與偶爾整理的筆記。依時間排列，也可以直接用下方分類篩選。
         </p>
       </section>
 
@@ -56,7 +56,7 @@ export default function JournalRiver({ posts }: { posts: Post[] }) {
             第一篇文章準備中
           </h2>
           <p className="mt-2 max-w-lg text-sm leading-7 text-ink-soft">
-            目前還沒有公開發佈的日誌，之後會陸續放上系統開發筆記、AI 實驗與開箱紀錄。在那之前，可以先逛逛我排好的日本自由行攻略。
+            目前還沒有公開發佈的文章，之後想到什麼就隨手記在這裡。在那之前，可以先看看我排好的日本行程。
           </p>
           <Link
             href="/journey"

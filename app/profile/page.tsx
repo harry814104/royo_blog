@@ -3,10 +3,10 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "關於我",
-  description: "系統工程師 Harry 的個人介紹：寫程式、玩 AI、喝咖啡、拍照、打電動，以及偶爾飛去日本看 LIVE。",
+  description: "Harry 的個人簡介：平日當系統工程師，下班放鬆、拍照、打電動，喜歡去日本走走。",
 };
 
-const INTERESTS = ["咖啡", "AI", "攝影", "遊戲", "日本自由行", "LIVE 演唱會"];
+const INTERESTS = ["咖啡", "攝影", "遊戲", "日本旅遊"];
 
 export default function ProfilePage() {
   return (
@@ -38,14 +38,14 @@ export default function ProfilePage() {
               嗨，我是 <span className="text-forest">Harry</span>
             </h1>
             <p className="mt-2 font-mono text-sm text-ink-mute">
-              系統工程師 · 自封專業數位清潔工
+              系統工程師 · 桃園
             </p>
 
             <p className="mt-5 text-[15px] leading-8 text-ink-soft sm:text-base">
-              生活大概有一半以上黏在椅子上寫 code。下班後喜歡研究最新的 AI 工具、隨手拍照、打打電動，偶爾還會突然瞬間移動飛去日本看 LIVE。
+              平日當系統工程師，下班就是好好放鬆——喝杯咖啡、隨手拍拍照、打打電動，有空的時候喜歡去日本走走。
             </p>
             <p className="mt-3 text-[15px] leading-8 text-ink-soft sm:text-base">
-              這個部落格沒有太遠大的目標，主要是用來記錄每一趟排到很細的日本自由行攻略，順便整理開發踩過的坑跟開箱心得。
+              這個部落格沒什麼特別的定位，單純用來隨手記點生活，順便放一下排好的旅遊行程跟日常筆記。
             </p>
 
             {/* 興趣標籤 */}

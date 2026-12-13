@@ -34,15 +34,15 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-[1160px] px-6 sm:px-10">
-      {/* Hero：直白自我介紹，不堆裝飾圖 */}
+      {/* Hero：低調隨性的自我介紹 */}
       <section className="max-w-3xl pb-14 pt-28 sm:pb-16 sm:pt-36">
         <h1 className="text-[clamp(34px,5.4vw,56px)] font-medium leading-[1.16] tracking-tight text-ink">
-          寫程式、喝咖啡，
+          平日當工程師，
           <br className="hidden sm:inline" />
-          偶爾飛去日本。
+          有空去日本走走。
         </h1>
         <p className="mt-6 max-w-[66ch] text-base leading-8 text-ink-soft sm:text-[17px]">
-          我是 Harry，平日當系統工程師，休假不是在玩 AI、打電動，就是在排下一趟日本看 LIVE 的行程。這裡放我的自由行攻略、開發踩雷與開箱筆記。
+          我是 Harry。這裡沒什麼特別的定位，單純用來隨手記點生活，也放一些排好的日本行程跟日常筆記。
         </p>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -57,7 +57,7 @@ export default function Home() {
             href="/journal"
             className="inline-flex items-center rounded-[var(--radius-pill)] border border-[color:var(--sc-line)] bg-paper px-6 py-3 text-sm font-medium text-ink transition-colors hover:border-forest hover:text-forest"
           >
-            看技術日誌
+            看隨手日誌
           </Link>
           <Link
             href="/profile"
@@ -182,7 +182,7 @@ export default function Home() {
         {latestPosts.length === 0 ? (
           <div className="nordic-card p-6 sm:p-7">
             <p className="text-sm leading-7 text-ink-soft">
-              文章還在整理中，之後會陸續放上系統開發筆記、AI 實驗與開箱心得。
+              文章還在慢慢整理，之後想到什麼就隨手記在這裡。
             </p>
           </div>
         ) : (

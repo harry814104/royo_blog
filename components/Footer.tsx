@@ -9,7 +9,7 @@ export default function Footer() {
             ROYO<span className="font-mono text-forest">.LOG</span>
           </p>
           <p className="mt-3 text-sm leading-7 text-ink-soft">
-            寫程式、喝咖啡，偶爾飛去日本看 LIVE。這裡放我的系統開發筆記、開箱紀錄與日本自由行攻略。
+            沒什麼特別的定位，單純用來隨手記點生活、放一下日常筆記跟排好的日本行程。
           </p>
         </div>
 
@@ -30,7 +30,7 @@ export default function Footer() {
             </li>
             <li>
               <Link href="/journal" className="transition-colors hover:text-forest">
-                日誌與技術筆記
+                隨手日誌
               </Link>
             </li>
             <li>

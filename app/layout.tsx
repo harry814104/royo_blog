@@ -32,18 +32,18 @@ const caveat = Caveat({
 export const metadata: Metadata = {
   metadataBase: new URL(getSiteUrl()),
   title: {
-    default: "ROYO.LOG — 程式、日常與日本行程",
+    default: "ROYO.LOG — 隨手紀錄與日本行程",
     template: "%s — ROYO.LOG",
   },
   description:
-    "系統工程師的個人筆記：開發踩雷、AI 實驗、開箱紀錄，還有排到轉車時間都算好的日本自由行攻略。",
+    "Harry 的個人部落格。沒什麼特別的定位，單純用來隨手記點生活、日常筆記與排好的日本行程。",
   openGraph: {
     type: "website",
     locale: "zh_TW",
     siteName: "ROYO.LOG",
-    title: "ROYO.LOG — 程式、日常與日本行程",
+    title: "ROYO.LOG — 隨手紀錄與日本行程",
     description:
-      "系統工程師的個人筆記：開發踩雷、AI 實驗、開箱紀錄，還有排到轉車時間都算好的日本自由行攻略。",
+      "Harry 的個人部落格。沒什麼特別的定位，單純用來隨手記點生活、日常筆記與排好的日本行程。",
     images: [{ url: "/journey-okayama-kobe-osaka.png", alt: "ROYO.LOG" }],
   },
   twitter: {

@@ -3,7 +3,7 @@ import { getAllPosts } from "@/lib/posts";
 
 export const metadata = {
   title: "日誌",
-  description: "開發筆記、AI 實驗、開箱心得與生活隨手記，依時間排列並支援分類篩選。",
+  description: "生活隨手記、開箱心得與偶爾整理的筆記，依時間排列並支援分類篩選。",
 };
 
 export default function JournalPage() {
