@@ -1,11 +1,16 @@
 import type { MetadataRoute } from "next";
-import { JOURNEYS } from "@/lib/journeys";
+import { getAllJourneys } from "@/lib/journeys-db";
 import { getAllPosts } from "@/lib/posts";
 import { getSiteUrl } from "@/lib/site";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 300;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = getSiteUrl();
-  const posts = getAllPosts();
+  const [journeys, posts] = await Promise.all([
+    getAllJourneys(),
+    getAllPosts(),
+  ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: base, changeFrequency: "weekly", priority: 1 },
@@ -14,7 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/profile`, changeFrequency: "monthly", priority: 0.6 },
   ];
 
-  const journeyRoutes: MetadataRoute.Sitemap = JOURNEYS.map((j) => ({
+  const journeyRoutes: MetadataRoute.Sitemap = journeys.map((j) => ({
     url: `${base}/journey/${j.slug}`,
     lastModified: new Date(j.startDate),
     changeFrequency: "monthly",

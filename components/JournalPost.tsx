@@ -1,6 +1,6 @@
 "use client";
 
-// 日誌內頁：左側目錄 + 右側 Markdown 內文流 + 上下篇 + 文末聯絡資訊
+// 日誌內頁：左側目錄 + 右側 Markdown 內文流（支援雙欄畫廊與點圖放大 Lightbox）+ 上下篇 + 聯絡資訊
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -26,6 +26,11 @@ function tint(color: string, alpha = "1c") {
   return `${color}${alpha}`;
 }
 
+type FigureBlock = Extract<Block, { type: "figure" }>;
+type RenderItem =
+  | { kind: "block"; block: Block }
+  | { kind: "gallery"; figures: Array<{ figure: FigureBlock; photoIdx: number }> };
+
 export default function JournalPost({
   post,
   prev,
@@ -38,6 +43,34 @@ export default function JournalPost({
   const c = CATEGORIES[post.cat];
   const toc = useMemo(() => tocOf(post), [post]);
   const [activeId, setActiveId] = useState<string>(toc[0]?.id ?? "");
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  // 將連續兩張以上的圖片自動組成並排畫廊，並收集全篇照片供 Lightbox 切換
+  const { items, photos } = useMemo(() => {
+    const allPhotos: FigureBlock[] = [];
+    const grouped: RenderItem[] = [];
+    let i = 0;
+
+    while (i < post.body.length) {
+      const current = post.body[i];
+      if (current.type === "figure") {
+        const run: Array<{ figure: FigureBlock; photoIdx: number }> = [];
+        while (i < post.body.length && post.body[i].type === "figure") {
+          const fig = post.body[i] as FigureBlock;
+          const photoIdx = allPhotos.length;
+          allPhotos.push(fig);
+          run.push({ figure: fig, photoIdx });
+          i += 1;
+        }
+        grouped.push({ kind: "gallery", figures: run });
+      } else {
+        grouped.push({ kind: "block", block: current });
+        i += 1;
+      }
+    }
+
+    return { items: grouped, photos: allPhotos };
+  }, [post.body]);
 
   // 目錄高亮（scrollspy）
   useEffect(() => {
@@ -54,6 +87,25 @@ export default function JournalPost({
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [toc]);
+
+  // Lightbox 鍵盤操作（Esc / 左右箭頭）
+  useEffect(() => {
+    if (lightboxIdx === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxIdx(null);
+      else if (e.key === "ArrowLeft") {
+        setLightboxIdx((cur) =>
+          cur === null ? null : (cur - 1 + photos.length) % photos.length
+        );
+      } else if (e.key === "ArrowRight") {
+        setLightboxIdx((cur) =>
+          cur === null ? null : (cur + 1) % photos.length
+        );
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxIdx, photos.length]);
 
   return (
     <div className="pb-28">
@@ -125,7 +177,8 @@ export default function JournalPost({
               <img
                 src={post.cover}
                 alt={post.title}
-                className="max-h-[420px] w-full object-cover"
+                decoding="async"
+                className="max-h-[460px] w-full object-cover"
               />
             </div>
           )}
@@ -135,9 +188,17 @@ export default function JournalPost({
 
           {/* 內文流 */}
           <div className="mt-4">
-            {post.body.map((b, i) => (
-              <BlockView key={i} block={b} accent={c.color} />
-            ))}
+            {items.map((item, idx) =>
+              item.kind === "gallery" ? (
+                <PhotoGallery
+                  key={idx}
+                  figures={item.figures}
+                  onOpen={setLightboxIdx}
+                />
+              ) : (
+                <BlockView key={idx} block={item.block} accent={c.color} />
+              )
+            )}
           </div>
 
           {/* 上一篇 / 下一篇 */}
@@ -146,6 +207,160 @@ export default function JournalPost({
           {/* 交流聯絡區 */}
           <ContactNote />
         </article>
+      </div>
+
+      {/* 點圖放大 Lightbox */}
+      {lightboxIdx !== null && photos[lightboxIdx] && (
+        <Lightbox
+          photos={photos}
+          index={lightboxIdx}
+          onClose={() => setLightboxIdx(null)}
+          onChange={setLightboxIdx}
+        />
+      )}
+    </div>
+  );
+}
+
+function PhotoGallery({
+  figures,
+  onOpen,
+}: {
+  figures: Array<{ figure: FigureBlock; photoIdx: number }>;
+  onOpen: (idx: number) => void;
+}) {
+  if (figures.length === 1) {
+    const { figure, photoIdx } = figures[0];
+    return (
+      <figure className="mt-6">
+        <button
+          type="button"
+          onClick={() => onOpen(photoIdx)}
+          className="block w-full cursor-zoom-in overflow-hidden rounded-[14px] border border-[color:var(--sc-line)] bg-cream-2"
+        >
+          <img
+            src={figure.src}
+            alt={figure.alt}
+            loading="lazy"
+            decoding="async"
+            className="h-auto w-full object-cover transition-transform duration-300 hover:scale-[1.01]"
+          />
+        </button>
+        {figure.caption && (
+          <figcaption className="mt-2 text-center text-xs text-ink-mute">
+            {figure.caption}
+          </figcaption>
+        )}
+      </figure>
+    );
+  }
+
+  return (
+    <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {figures.map(({ figure, photoIdx }) => (
+        <figure key={photoIdx} className="flex flex-col">
+          <button
+            type="button"
+            onClick={() => onOpen(photoIdx)}
+            className="block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-[12px] border border-[color:var(--sc-line)] bg-cream-2"
+          >
+            <img
+              src={figure.src}
+              alt={figure.alt}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.02]"
+            />
+          </button>
+          {figure.caption && (
+            <figcaption className="mt-1.5 text-center text-xs text-ink-mute">
+              {figure.caption}
+            </figcaption>
+          )}
+        </figure>
+      ))}
+    </div>
+  );
+}
+
+function Lightbox({
+  photos,
+  index,
+  onClose,
+  onChange,
+}: {
+  photos: FigureBlock[];
+  index: number;
+  onClose: () => void;
+  onChange: (next: number) => void;
+}) {
+  const current = photos[index];
+  const hasMany = photos.length > 1;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="照片檢視"
+      onClick={onClose}
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/90 p-4 backdrop-blur-sm sm:p-8"
+    >
+      <div className="absolute right-4 top-4 flex items-center gap-3">
+        {hasMany && (
+          <span className="font-mono text-xs text-white/75">
+            {index + 1} / {photos.length}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/25"
+        >
+          關閉
+        </button>
+      </div>
+
+      {hasMany && (
+        <>
+          <button
+            type="button"
+            aria-label="上一張"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange((index - 1 + photos.length) % photos.length);
+            }}
+            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2.5 text-white transition-colors hover:bg-white/25 sm:left-6"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            aria-label="下一張"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange((index + 1) % photos.length);
+            }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2.5 text-white transition-colors hover:bg-white/25 sm:right-6"
+          >
+            <ArrowRight className="h-5 w-5" />
+          </button>
+        </>
+      )}
+
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[85vh] max-w-[92vw] flex-col items-center"
+      >
+        <img
+          src={current.src}
+          alt={current.alt}
+          className="max-h-[78vh] max-w-full rounded-lg object-contain"
+        />
+        {current.caption && (
+          <p className="mt-3 text-center text-xs text-white/80">
+            {current.caption}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -253,22 +468,7 @@ function BlockView({ block, accent }: { block: Block; accent: string }) {
     case "code":
       return <CodeBlock lang={block.lang} code={block.code} />;
     case "figure":
-      return (
-        <figure className="mt-6">
-          <div className="overflow-hidden rounded-[14px] border border-[color:var(--sc-line)] bg-cream-2">
-            <img
-              src={block.src}
-              alt={block.alt}
-              className="h-auto w-full object-cover"
-            />
-          </div>
-          {block.caption && (
-            <figcaption className="mt-2 text-center text-xs text-ink-mute">
-              {block.caption}
-            </figcaption>
-          )}
-        </figure>
-      );
+      return null;
     case "quote":
       return (
         <blockquote
@@ -362,6 +562,8 @@ function MovieCard({
           <img
             src={movie.poster}
             alt={title}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover"
           />
         </div>
@@ -429,7 +631,7 @@ function ContactNote() {
     <section className="nordic-card mt-12 p-6">
       <h2 className="text-base font-medium text-ink">有想法或問題想聊？</h2>
       <p className="mt-1.5 text-sm leading-7 text-ink-soft">
-        站上目前沒有開留言板，如果對這篇文章有補充、發現哪裡寫錯，或單純想交流技術跟日本行程，直接到 Instagram 密我或寄信都可以。
+        站上目前沒有開留言板，如果對這篇文章有補充、發現哪裡寫錯，或單純想聊聊，直接到 Instagram 密我或寄信都可以。
       </p>
       <div className="mt-4 flex flex-wrap gap-4 text-sm">
         <a

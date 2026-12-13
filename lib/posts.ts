@@ -1,291 +1,120 @@
-// ── Journal Markdown 載入器（僅限 Server Component 使用） ─────
-// 自動讀取 content/journal/*.md（略過 _templates/、_ 開頭、README.md、draft: true）。
+// ── Journal 資料層（Server-only） ─────────────────────────
+// 若已設定 Supabase 環境變數 → 讀寫 Supabase `posts` 表（手機後台即時發佈）
+// 若未設定 → 自動退回讀取本機 content/journal/*.md（確保無 env 也能正常 build）
 
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
-import { marked, type Token, type Tokens } from "marked";
 import {
-  CATEGORIES,
+  estimateReadMinutes,
+  generateRandomShortId,
+  isCategoryKey,
+  normalizeDate,
+  normalizePostId,
+  parseMarkdownBlocks,
+  parseMovieMeta,
+} from "./markdown";
+import {
   sortedPosts,
-  type Block,
   type CategoryKey,
-  type InlineNode,
   type MovieMeta,
   type Post,
 } from "./post-meta";
+import { getSupabaseAdmin, isSupabaseConfigured } from "./supabase";
 
 export * from "./post-meta";
 
 const JOURNAL_DIR = path.join(process.cwd(), "content", "journal");
-const SHORT_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
-function deriveShortId(seed: string): string {
-  const bytes = crypto.createHash("sha256").update(seed).digest();
-  let out = "";
-  for (let i = 0; i < 6; i += 1) {
-    out += SHORT_ID_ALPHABET[bytes[i] % SHORT_ID_ALPHABET.length];
-  }
-  return out;
+export interface PostRecord {
+  id: string;
+  cat: CategoryKey;
+  title: string;
+  date: string;
+  read: number;
+  excerpt: string;
+  lead: string;
+  cover?: string;
+  movie?: MovieMeta;
+  bodyMd: string;
+  draft: boolean;
+  updatedAt?: string;
 }
 
-function normalizePostId(raw: unknown, fileBase: string): string {
-  if (typeof raw === "string" || typeof raw === "number") {
-    const cleaned = String(raw)
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, "");
-    if (cleaned) return cleaned;
-  }
-  return deriveShortId(fileBase);
+interface DbPostRow {
+  id: string;
+  cat: string;
+  title: string;
+  date: string;
+  read_mins: number;
+  excerpt: string;
+  lead: string;
+  cover: string | null;
+  movie: unknown;
+  body_md: string;
+  draft: boolean;
+  updated_at?: string;
 }
 
-function isCategoryKey(v: unknown): v is CategoryKey {
-  return typeof v === "string" && v in CATEGORIES;
-}
-
-function normalizeDate(v: unknown): string {
-  if (v instanceof Date && !Number.isNaN(v.getTime())) {
-    const y = v.getFullYear();
-    const m = String(v.getMonth() + 1).padStart(2, "0");
-    const d = String(v.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-  if (typeof v === "string" && v.trim()) {
-    return v.trim().slice(0, 10);
-  }
-  return "2026-01-01";
-}
-
-function estimateReadMinutes(markdown: string): number {
-  const plain = markdown
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/[#>*`_\-[\]()]/g, " ");
-  const cjk = (plain.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) ?? []).length;
-  const words = plain
-    .replace(/[\u4e00-\u9fff\u3400-\u4dbf]/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
-  const mins = Math.round(cjk / 350 + words / 200);
-  return Math.max(1, mins);
-}
-
-function parseMovieMeta(raw: unknown): MovieMeta | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const m = raw as Record<string, unknown>;
-  const rating = Number(m.rating);
-  if (Number.isNaN(rating)) return undefined;
-
-  const rows: { key: string; val: string }[] = [];
-  if (Array.isArray(m.rows)) {
-    for (const r of m.rows) {
-      if (r && typeof r === "object" && "key" in r && "val" in r) {
-        rows.push({ key: String(r.key), val: String(r.val) });
-      }
-    }
-  } else {
-    if (typeof m.director === "string" && m.director.trim()) {
-      rows.push({ key: "導演", val: m.director.trim() });
-    }
-    if (typeof m.cast === "string" && m.cast.trim()) {
-      rows.push({ key: "主演", val: m.cast.trim() });
-    }
-    if (typeof m.info === "string" && m.info.trim()) {
-      rows.push({ key: "資訊", val: m.info.trim() });
-    }
-  }
-
-  const poster =
-    typeof m.poster === "string" && m.poster.trim() ? m.poster.trim() : undefined;
-
+function rowToPost(row: DbPostRow): Post {
+  const cat: CategoryKey = isCategoryKey(row.cat) ? row.cat : "diary";
+  const excerpt = (row.excerpt ?? "").trim();
+  const lead = (row.lead ?? "").trim() || excerpt;
   return {
-    rating: Math.max(0, Math.min(5, rating)),
-    poster,
-    rows,
+    slug: row.id,
+    cat,
+    title: row.title || row.id,
+    date: normalizeDate(row.date),
+    read: row.read_mins > 0 ? row.read_mins : estimateReadMinutes(row.body_md ?? ""),
+    excerpt,
+    lead,
+    cover: row.cover?.trim() || undefined,
+    movie: parseMovieMeta(row.movie),
+    body: parseMarkdownBlocks(row.body_md ?? ""),
   };
 }
 
-function toInlineNodes(tokens?: Token[]): InlineNode[] {
-  if (!tokens || tokens.length === 0) return [];
-  const out: InlineNode[] = [];
-
-  for (const tok of tokens) {
-    switch (tok.type) {
-      case "text": {
-        const t = tok as Tokens.Text;
-        if (t.tokens && t.tokens.length > 0) {
-          out.push(...toInlineNodes(t.tokens));
-        } else if (t.text) {
-          out.push({ type: "text", text: t.text });
-        }
-        break;
-      }
-      case "strong": {
-        const t = tok as Tokens.Strong;
-        out.push({ type: "strong", children: toInlineNodes(t.tokens) });
-        break;
-      }
-      case "em": {
-        const t = tok as Tokens.Em;
-        out.push({ type: "em", children: toInlineNodes(t.tokens) });
-        break;
-      }
-      case "del": {
-        const t = tok as Tokens.Del;
-        out.push({ type: "del", children: toInlineNodes(t.tokens) });
-        break;
-      }
-      case "codespan": {
-        const t = tok as Tokens.Codespan;
-        out.push({ type: "codespan", text: t.text });
-        break;
-      }
-      case "link": {
-        const t = tok as Tokens.Link;
-        out.push({
-          type: "link",
-          href: t.href,
-          children: toInlineNodes(t.tokens),
-        });
-        break;
-      }
-      case "br": {
-        out.push({ type: "br" });
-        break;
-      }
-      case "escape": {
-        const t = tok as Tokens.Escape;
-        out.push({ type: "text", text: t.text });
-        break;
-      }
-      default: {
-        if ("text" in tok && typeof tok.text === "string" && tok.text) {
-          out.push({ type: "text", text: tok.text });
-        }
-        break;
-      }
-    }
-  }
-
-  return out;
+function rowToRecord(row: DbPostRow): PostRecord {
+  const cat: CategoryKey = isCategoryKey(row.cat) ? row.cat : "diary";
+  return {
+    id: row.id,
+    cat,
+    title: row.title,
+    date: normalizeDate(row.date),
+    read: row.read_mins || 1,
+    excerpt: row.excerpt ?? "",
+    lead: row.lead ?? "",
+    cover: row.cover?.trim() || undefined,
+    movie: parseMovieMeta(row.movie),
+    bodyMd: row.body_md ?? "",
+    draft: Boolean(row.draft),
+    updatedAt: row.updated_at,
+  };
 }
 
-function makeHeadingId(text: string, used: Map<string, number>, fallbackIndex: number): string {
-  const base = text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, "")
-    .trim()
-    .replace(/\s+/g, "-") || `section-${fallbackIndex}`;
-  const count = used.get(base) ?? 0;
-  used.set(base, count + 1);
-  return count === 0 ? base : `${base}-${count + 1}`;
-}
+// ── 本機 Markdown 備援讀取 ────────────────────────────────
 
-function parseMarkdownBlocks(markdown: string): Block[] {
-  const tokens = marked.lexer(markdown);
-  const blocks: Block[] = [];
-  const usedIds = new Map<string, number>();
-  let headingIdx = 0;
-
-  for (const tok of tokens) {
-    switch (tok.type) {
-      case "heading": {
-        const t = tok as Tokens.Heading;
-        headingIdx += 1;
-        const depth: 2 | 3 = t.depth <= 2 ? 2 : 3;
-        blocks.push({
-          type: "heading",
-          depth,
-          id: makeHeadingId(t.text, usedIds, headingIdx),
-          text: t.text,
-        });
-        break;
-      }
-      case "paragraph": {
-        const t = tok as Tokens.Paragraph;
-        // 獨立一行圖片 → 轉成 figure 區塊
-        if (t.tokens.length === 1 && t.tokens[0].type === "image") {
-          const img = t.tokens[0] as Tokens.Image;
-          blocks.push({
-            type: "figure",
-            src: img.href,
-            alt: img.text || "",
-            caption: img.title || img.text || undefined,
-          });
-        } else {
-          blocks.push({
-            type: "para",
-            children: toInlineNodes(t.tokens),
-          });
-        }
-        break;
-      }
-      case "list": {
-        const t = tok as Tokens.List;
-        const items = t.items.map((item) => toInlineNodes(item.tokens));
-        blocks.push({
-          type: "list",
-          ordered: Boolean(t.ordered),
-          items,
-        });
-        break;
-      }
-      case "code": {
-        const t = tok as Tokens.Code;
-        blocks.push({
-          type: "code",
-          lang: t.lang?.trim() || "text",
-          code: t.text,
-        });
-        break;
-      }
-      case "blockquote": {
-        const t = tok as Tokens.Blockquote;
-        const inner = t.tokens.flatMap((child) => {
-          if (child.type === "paragraph") {
-            return toInlineNodes((child as Tokens.Paragraph).tokens);
-          }
-          if ("text" in child && typeof child.text === "string") {
-            return [{ type: "text" as const, text: child.text }];
-          }
-          return [];
-        });
-        if (inner.length > 0) {
-          blocks.push({ type: "quote", children: inner });
-        }
-        break;
-      }
-      case "hr": {
-        blocks.push({ type: "hr" });
-        break;
-      }
-      default:
-        break;
-    }
-  }
-
-  return blocks;
-}
-
-function readPostFile(fileName: string): Post | null {
+function readLocalPostFile(fileName: string, includeDrafts: boolean): Post | null {
   const fullPath = path.join(JOURNAL_DIR, fileName);
   const raw = fs.readFileSync(fullPath, "utf8");
   const { data, content } = matter(raw);
 
-  if (data.draft === true) return null;
+  if (!includeDrafts && data.draft === true) return null;
 
   const fileBase = fileName.replace(/\.mdx?$/i, "");
   const slug = normalizePostId(data.id, fileBase);
-  const title = typeof data.title === "string" && data.title.trim() ? data.title.trim() : fileBase;
+  const title =
+    typeof data.title === "string" && data.title.trim()
+      ? data.title.trim()
+      : fileBase;
   const cat: CategoryKey = isCategoryKey(data.cat) ? data.cat : "diary";
   const excerpt = typeof data.excerpt === "string" ? data.excerpt.trim() : "";
   const lead =
     typeof data.lead === "string" && data.lead.trim() ? data.lead.trim() : excerpt;
   const cover =
-    typeof data.cover === "string" && data.cover.trim() ? data.cover.trim() : undefined;
+    typeof data.cover === "string" && data.cover.trim()
+      ? data.cover.trim()
+      : undefined;
   const read =
     typeof data.read === "number" && data.read > 0
       ? Math.round(data.read)
@@ -305,7 +134,7 @@ function readPostFile(fileName: string): Post | null {
   };
 }
 
-export function getAllPosts(): Post[] {
+function getLocalPosts(includeDrafts: boolean): Post[] {
   if (!fs.existsSync(JOURNAL_DIR)) return [];
   const entries = fs.readdirSync(JOURNAL_DIR, { withFileTypes: true });
   const posts: Post[] = [];
@@ -317,28 +146,185 @@ export function getAllPosts(): Post[] {
     if (entry.name.toLowerCase() === "readme.md") continue;
     if (!/\.mdx?$/i.test(entry.name)) continue;
 
-    const post = readPostFile(entry.name);
+    const post = readLocalPostFile(entry.name, includeDrafts);
     if (!post) continue;
 
     const seen = usedSlugs.get(post.slug) ?? 0;
     usedSlugs.set(post.slug, seen + 1);
-    if (seen > 0) {
-      post.slug = `${post.slug}-${seen + 1}`;
-    }
+    if (seen > 0) post.slug = `${post.slug}-${seen + 1}`;
     posts.push(post);
   }
 
   return sortedPosts(posts);
 }
 
-export function getPost(slug: string): Post | undefined {
-  return getAllPosts().find((p) => p.slug === slug);
+// ── 前台查詢 API ──────────────────────────────────────────
+
+export async function getAllPosts(
+  opts: { includeDrafts?: boolean } = {}
+): Promise<Post[]> {
+  const includeDrafts = Boolean(opts.includeDrafts);
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = getSupabaseAdmin();
+      let query = supabase
+        .from("posts")
+        .select("*")
+        .order("date", { ascending: false })
+        .order("created_at", { ascending: false });
+
+      if (!includeDrafts) {
+        query = query.eq("draft", false);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        console.error("[posts] Supabase query error:", error.message);
+        return getLocalPosts(includeDrafts);
+      }
+      return (data as DbPostRow[]).map(rowToPost);
+    } catch (err) {
+      console.error("[posts] Supabase fetch failed:", err);
+      return getLocalPosts(includeDrafts);
+    }
+  }
+
+  return getLocalPosts(includeDrafts);
+}
+
+export async function getPost(
+  slug: string,
+  opts: { includeDrafts?: boolean } = {}
+): Promise<Post | undefined> {
+  const includeDrafts = Boolean(opts.includeDrafts);
+
+  if (isSupabaseConfigured()) {
+    try {
+      const supabase = getSupabaseAdmin();
+      let query = supabase.from("posts").select("*").eq("id", slug);
+      if (!includeDrafts) {
+        query = query.eq("draft", false);
+      }
+      const { data, error } = await query.maybeSingle();
+      if (error) {
+        console.error("[posts] getPost error:", error.message);
+      } else if (data) {
+        return rowToPost(data as DbPostRow);
+      }
+    } catch (err) {
+      console.error("[posts] getPost failed:", err);
+    }
+  }
+
+  const list = getLocalPosts(includeDrafts);
+  return list.find((p) => p.slug === slug);
 }
 
 /** 上一篇（較新）／下一篇（較舊），以新到舊的順序為基準 */
-export function getNeighbors(slug: string): { prev?: Post; next?: Post } {
-  const list = getAllPosts();
+export async function getNeighbors(
+  slug: string
+): Promise<{ prev?: Post; next?: Post }> {
+  const list = await getAllPosts();
   const i = list.findIndex((p) => p.slug === slug);
   if (i === -1) return {};
   return { prev: list[i - 1], next: list[i + 1] };
+}
+
+// ── 後台管理 CRUD（僅限已驗證之 Admin API 呼叫） ──────────
+
+export async function listAdminPosts(): Promise<PostRecord[]> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("posts")
+    .select("*")
+    .order("date", { ascending: false })
+    .order("updated_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return (data as DbPostRow[]).map(rowToRecord);
+}
+
+export async function getAdminPost(id: string): Promise<PostRecord | null> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("posts")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data ? rowToRecord(data as DbPostRow) : null;
+}
+
+export interface UpsertPostInput {
+  id?: string;
+  cat: CategoryKey;
+  title: string;
+  date: string;
+  excerpt: string;
+  lead?: string;
+  cover?: string;
+  movie?: MovieMeta | null;
+  bodyMd: string;
+  draft: boolean;
+}
+
+async function allocateUniqueShortId(): Promise<string> {
+  const supabase = getSupabaseAdmin();
+  for (let i = 0; i < 20; i += 1) {
+    const candidate = generateRandomShortId(6);
+    const { data } = await supabase
+      .from("posts")
+      .select("id")
+      .eq("id", candidate)
+      .maybeSingle();
+    if (!data) return candidate;
+  }
+  return generateRandomShortId(8);
+}
+
+export async function upsertPost(input: UpsertPostInput): Promise<PostRecord> {
+  const supabase = getSupabaseAdmin();
+  const cleanedId = input.id
+    ?.trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "");
+  const id = cleanedId || (await allocateUniqueShortId());
+  const cat: CategoryKey = isCategoryKey(input.cat) ? input.cat : "diary";
+  const bodyMd = input.bodyMd ?? "";
+  const excerpt = (input.excerpt ?? "").trim();
+  const lead = (input.lead ?? "").trim() || excerpt;
+  const movie =
+    cat === "movie" && input.movie ? parseMovieMeta(input.movie) ?? null : null;
+
+  const row = {
+    id,
+    cat,
+    title: input.title.trim(),
+    date: normalizeDate(input.date),
+    read_mins: estimateReadMinutes(bodyMd),
+    excerpt,
+    lead,
+    cover: input.cover?.trim() || null,
+    movie,
+    body_md: bodyMd,
+    draft: Boolean(input.draft),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await supabase
+    .from("posts")
+    .upsert(row, { onConflict: "id" })
+    .select("*")
+    .single();
+
+  if (error) throw new Error(error.message);
+  return rowToRecord(data as DbPostRow);
+}
+
+export async function deletePost(id: string): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase.from("posts").delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }

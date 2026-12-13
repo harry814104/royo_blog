@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import JourneyDetail from "@/components/JourneyDetail";
-import { JOURNEYS, getJourney } from "@/lib/journeys";
+import { getAllJourneys, getJourneyBySlug } from "@/lib/journeys-db";
 
-export function generateStaticParams() {
-  return JOURNEYS.map((j) => ({ slug: j.slug }));
+export const revalidate = 60;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  const journeys = await getAllJourneys();
+  return journeys.map((j) => ({ slug: j.slug }));
 }
 
 export async function generateMetadata({
@@ -13,7 +17,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const j = getJourney(slug);
+  const j = await getJourneyBySlug(slug);
   if (!j) return { title: "找不到行程" };
   return {
     title: j.name,
@@ -33,7 +37,7 @@ export default async function JourneyDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const journey = getJourney(slug);
+  const journey = await getJourneyBySlug(slug);
   if (!journey) notFound();
 
   return <JourneyDetail journey={journey} />;

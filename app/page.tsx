@@ -1,21 +1,17 @@
 import Link from "next/link";
 import { ArrowRight, CategoryIcon } from "@/components/JournalIcons";
-import {
-  JOURNEYS,
-  dayCount,
-  formatRange,
-  type Journey,
-} from "@/lib/journeys";
-import {
-  CATEGORIES,
-  formatDate,
-  getAllPosts,
-  readLabel,
-} from "@/lib/posts";
+import { dayCount, formatRange, type Journey } from "@/lib/journeys";
+import { getAllJourneys } from "@/lib/journeys-db";
+import { CATEGORIES, formatDate, getAllPosts, readLabel } from "@/lib/posts";
 
-function featuredJourneys(): { lead?: Journey; others: Journey[] } {
-  const detailed = JOURNEYS.filter((j) => (j.days?.length ?? 0) > 1);
-  const pool = detailed.length > 0 ? detailed : JOURNEYS;
+export const revalidate = 60;
+
+function featuredJourneys(journeys: Journey[]): {
+  lead?: Journey;
+  others: Journey[];
+} {
+  const detailed = journeys.filter((j) => (j.days?.length ?? 0) > 1);
+  const pool = detailed.length > 0 ? detailed : journeys;
   const sorted = [...pool].sort(
     (a, b) => +new Date(b.startDate) - +new Date(a.startDate)
   );
@@ -28,9 +24,13 @@ function featuredJourneys(): { lead?: Journey; others: Journey[] } {
   return { lead: sorted[0], others: sorted.slice(1, 3) };
 }
 
-export default function Home() {
-  const { lead, others } = featuredJourneys();
-  const latestPosts = getAllPosts().slice(0, 5);
+export default async function Home() {
+  const [journeys, allPosts] = await Promise.all([
+    getAllJourneys(),
+    getAllPosts(),
+  ]);
+  const { lead, others } = featuredJourneys(journeys);
+  const latestPosts = allPosts.slice(0, 5);
 
   return (
     <div className="mx-auto max-w-[1160px] px-6 sm:px-10">
