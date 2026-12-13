@@ -99,7 +99,7 @@ function journeyToRow(journey: Journey, draft: boolean) {
     tags: journey.tags ?? [],
     data: payload,
     draft: Boolean(draft),
-    updated_at: new Date().toISOString(),
+    deleted_at: null,
   };
 }
 
@@ -114,8 +114,9 @@ export async function getAllJourneys(
     try {
       const supabase = getSupabaseAdmin();
       let query = supabase
-        .from("journeys")
+        .from("tb_journeys")
         .select("*")
+        .is("deleted_at", null)
         .order("start_date", { ascending: false });
 
       if (!includeDrafts) {
@@ -152,7 +153,11 @@ export async function getJourneyBySlug(
   if (isSupabaseConfigured()) {
     try {
       const supabase = getSupabaseAdmin();
-      let query = supabase.from("journeys").select("*").eq("slug", slug);
+      let query = supabase
+        .from("tb_journeys")
+        .select("*")
+        .eq("slug", slug)
+        .is("deleted_at", null);
       if (!includeDrafts) {
         query = query.eq("draft", false);
       }
@@ -175,8 +180,9 @@ export async function getJourneyBySlug(
 export async function listAdminJourneys(): Promise<AdminJourneyRecord[]> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
-    .from("journeys")
+    .from("tb_journeys")
     .select("*")
+    .is("deleted_at", null)
     .order("start_date", { ascending: false });
 
   if (error) throw new Error(error.message);
@@ -192,9 +198,10 @@ export async function getAdminJourney(
 ): Promise<AdminJourneyRecord | null> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
-    .from("journeys")
+    .from("tb_journeys")
     .select("*")
     .eq("slug", slug)
+    .is("deleted_at", null)
     .maybeSingle();
 
   if (error) throw new Error(error.message);
@@ -216,7 +223,7 @@ export async function upsertJourney(
   if (!row.slug) throw new Error("行程網址代稱（slug）不可為空");
 
   const { data, error } = await supabase
-    .from("journeys")
+    .from("tb_journeys")
     .upsert(row, { onConflict: "slug" })
     .select("*")
     .single();
@@ -232,7 +239,10 @@ export async function upsertJourney(
 
 export async function deleteJourney(slug: string): Promise<void> {
   const supabase = getSupabaseAdmin();
-  const { error } = await supabase.from("journeys").delete().eq("slug", slug);
+  const { error } = await supabase
+    .from("tb_journeys")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("slug", slug);
   if (error) throw new Error(error.message);
 }
 
@@ -241,7 +251,7 @@ export async function seedLocalJourneysToSupabase(): Promise<number> {
   const supabase = getSupabaseAdmin();
   const rows = LOCAL_JOURNEYS.map((j) => journeyToRow(j, false));
   const { error } = await supabase
-    .from("journeys")
+    .from("tb_journeys")
     .upsert(rows, { onConflict: "slug" });
   if (error) throw new Error(error.message);
   return rows.length;

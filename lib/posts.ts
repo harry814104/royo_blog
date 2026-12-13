@@ -35,6 +35,8 @@ export interface PostRecord {
   excerpt: string;
   lead: string;
   cover?: string;
+  tags: string[];
+  journeySlug?: string;
   movie?: MovieMeta;
   bodyMd: string;
   draft: boolean;
@@ -50,9 +52,12 @@ interface DbPostRow {
   excerpt: string;
   lead: string;
   cover: string | null;
+  tags: string[] | null;
+  journey_slug: string | null;
   movie: unknown;
   body_md: string;
   draft: boolean;
+  deleted_at?: string | null;
   updated_at?: string;
 }
 
@@ -85,6 +90,8 @@ function rowToRecord(row: DbPostRow): PostRecord {
     excerpt: row.excerpt ?? "",
     lead: row.lead ?? "",
     cover: row.cover?.trim() || undefined,
+    tags: row.tags ?? [],
+    journeySlug: row.journey_slug?.trim() || undefined,
     movie: parseMovieMeta(row.movie),
     bodyMd: row.body_md ?? "",
     draft: Boolean(row.draft),
@@ -169,8 +176,9 @@ export async function getAllPosts(
     try {
       const supabase = getSupabaseAdmin();
       let query = supabase
-        .from("posts")
+        .from("tb_posts")
         .select("*")
+        .is("deleted_at", null)
         .order("date", { ascending: false })
         .order("created_at", { ascending: false });
 
@@ -202,7 +210,11 @@ export async function getPost(
   if (isSupabaseConfigured()) {
     try {
       const supabase = getSupabaseAdmin();
-      let query = supabase.from("posts").select("*").eq("id", slug);
+      let query = supabase
+        .from("tb_posts")
+        .select("*")
+        .eq("id", slug)
+        .is("deleted_at", null);
       if (!includeDrafts) {
         query = query.eq("draft", false);
       }
@@ -236,8 +248,9 @@ export async function getNeighbors(
 export async function listAdminPosts(): Promise<PostRecord[]> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
-    .from("posts")
+    .from("tb_posts")
     .select("*")
+    .is("deleted_at", null)
     .order("date", { ascending: false })
     .order("updated_at", { ascending: false });
 
@@ -248,9 +261,10 @@ export async function listAdminPosts(): Promise<PostRecord[]> {
 export async function getAdminPost(id: string): Promise<PostRecord | null> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
-    .from("posts")
+    .from("tb_posts")
     .select("*")
     .eq("id", id)
+    .is("deleted_at", null)
     .maybeSingle();
 
   if (error) throw new Error(error.message);
@@ -265,6 +279,8 @@ export interface UpsertPostInput {
   excerpt: string;
   lead?: string;
   cover?: string;
+  tags?: string[];
+  journeySlug?: string | null;
   movie?: MovieMeta | null;
   bodyMd: string;
   draft: boolean;
@@ -275,7 +291,7 @@ async function allocateUniqueShortId(): Promise<string> {
   for (let i = 0; i < 20; i += 1) {
     const candidate = generateRandomShortId(6);
     const { data } = await supabase
-      .from("posts")
+      .from("tb_posts")
       .select("id")
       .eq("id", candidate)
       .maybeSingle();
@@ -307,14 +323,16 @@ export async function upsertPost(input: UpsertPostInput): Promise<PostRecord> {
     excerpt,
     lead,
     cover: input.cover?.trim() || null,
+    tags: input.tags ?? [],
+    journey_slug: input.journeySlug?.trim() || null,
     movie,
     body_md: bodyMd,
     draft: Boolean(input.draft),
-    updated_at: new Date().toISOString(),
+    deleted_at: null,
   };
 
   const { data, error } = await supabase
-    .from("posts")
+    .from("tb_posts")
     .upsert(row, { onConflict: "id" })
     .select("*")
     .single();
@@ -325,6 +343,9 @@ export async function upsertPost(input: UpsertPostInput): Promise<PostRecord> {
 
 export async function deletePost(id: string): Promise<void> {
   const supabase = getSupabaseAdmin();
-  const { error } = await supabase.from("posts").delete().eq("id", id);
+  const { error } = await supabase
+    .from("tb_posts")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", id);
   if (error) throw new Error(error.message);
 }

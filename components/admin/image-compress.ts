@@ -104,7 +104,7 @@ export async function uploadSingleImageToR2(
   const presignRes = await fetch("/api/admin/upload", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contentType, folder }),
+    body: JSON.stringify({ contentType, folder, sizeBytes: blob.size }),
   });
 
   if (!presignRes.ok) {

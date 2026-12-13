@@ -49,6 +49,8 @@ export async function POST(request: Request) {
       excerpt: body.excerpt ?? "",
       lead: body.lead,
       cover: body.cover,
+      tags: body.tags,
+      journeySlug: body.journeySlug ?? null,
       movie: body.movie ?? null,
       bodyMd: body.bodyMd ?? "",
       draft: Boolean(body.draft),
